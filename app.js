@@ -98,7 +98,7 @@ function disegnaCielo(giorno, ora) {
   fascio.visible = !!f;
   if (f) { fascio.position.copy(new T.Vector3(-v.x, 0, -v.z).setLength(6)).setY(.07); fascio.rotation.y = -p.az * RAD; fascio.scale.set(1, 1, R + 6); fascio.material.opacity = 1.1 * clamp((9 - a) / 6); }
   if (S.modo === 'tempio') tempio.accendi(enoch(s.lon).porta); else tempio.accendi(0);
-  return { ms, s, p, a0, finestra: f };
+  return { ms, s, p, a0, finestra: f, ombra: r };
 }
 
 // ---------- punti di vista ----------
@@ -136,6 +136,7 @@ function scriviTempio(c) {
   const orologio = l.tz ? `Orologio ${new Date(c.ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: l.tz })}. ` : '';
   const alba = oraAlba(l.lat, c.s.decl), nomi = { estate: 'del solstizio d\'estate', equinozio: 'dell\'equinozio', inverno: 'del solstizio d\'inverno' };
   $('dettagli').textContent = orologio + (c.finestra ? `Il sole entra dalla finestra ${nomi[c.finestra.id]}.`
+    : c.p.alt > 0 && c.ombra > R + 1.4 ? `Sole basso: l'ombra è lunga ${Math.round(c.ombra)} m ed esce dalla piazza.`
     : c.p.alt > -.833 ? `Sole a ${num(Math.max(0, c.p.alt))}° di altezza.` : `Notte: alba alle ${hm(alba)}, tramonto alle ${hm(24 - alba)}.`);
   const n = enoch(c.s.lon);
   $('enoch').innerHTML = `Enoch: il sole sorge dalla <b>porta ${n.porta}</b>, con circa ${num(n.parti)} parti di giorno su 18 (${durata(n.parti / 18 * 24)}). Qui il giorno dura ${durata(24 - 2 * alba)}.`;

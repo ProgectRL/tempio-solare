@@ -42,3 +42,7 @@ test('calendario di Enoch: 364 giorni, porte e parti', () => {
   assert.equal(S.enoch(1).porta, 4); assert.equal(S.enoch(89).porta, 6); assert.equal(S.enoch(269).porta, 1);
   vicino(S.enoch(90).parti, 12, .01); vicino(S.enoch(270).parti, 6, .01); vicino(S.enoch(180).parti, 9, .01);
 });
+test('al solstizio d\'inverno le ore dalle 9 alle 15 cadono sul pavimento', () => {
+  for (const lat of [31.78, 41.9, 44.79, 51.18]) for (let H = 9; H <= 15; H++)
+    assert.ok(Math.hypot(...S.ombra(lat, -S.OBLIQ, H, S.altezzaAsta(lat))) <= 12.4, `${lat} ore ${H}`);
+});

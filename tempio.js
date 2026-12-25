@@ -3,10 +3,10 @@ import * as T from 'three';
 import { RAD, OBLIQ, CONFINI, altAz, azAlba, oraAlba, ombra, altezzaAsta } from './sole.js';
 
 export const R = 15;          // raggio della cerchia, in metri
-export const R_LINEE = 10.2;  // le linee si fermano qui
+const R_LATI = 10.2, R_NORD = 12.3; // fin dove arrivano le linee: a est e ovest ci sono le porte, a nord c'e' piu' spazio
 const LUCE = 1.3, LARG = 1, SPESS = .75, ALT = 4, ARCH = .7; // trilite: apertura, montanti, architrave
 export const MISURE = { R, LUCE, LARG, SPESS, ALT, ARCH };
-const COL = { estate: 0xb3261e, equinozio: 0xb87400, inverno: 0x1b4f9c, ora: 0x3a2f28 };
+const COL = { estate: 0xb3261e, equinozio: 0xb87400, inverno: 0x1b4f9c, ora: 0x3a2f28, mezza: 0x7a6a58 };
 
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const liscia = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -142,7 +142,7 @@ export function creaTempio(scena) {
     e.asta = new T.Group(); G.add(e.asta);
     mesh(new T.CylinderGeometry(.035, .07, h, 12).translate(0, h / 2, 0), mat.bronzo, e.asta);
     mesh(new T.SphereGeometry(.13, 20, 14).translate(0, h, 0), mat.bronzo, e.asta);
-    mesh(new T.CylinderGeometry(.34, .42, .16, 24).translate(0, .08, 0), mat.sasso, e.asta);
+    mesh(new T.CylinderGeometry(.26, .32, .16, 24).translate(0, .08, 0), mat.sasso, e.asta);
 
     // corda che traccia il cerchio
     e.corda = new T.Group(); G.add(e.corda);
@@ -174,24 +174,37 @@ export function creaTempio(scena) {
     }
     e.cardinali = [['N', 0], ['E', 90], ['S', 180], ['O', 270]].map(([t, az]) => { const p = polare(az, 13.85); return scritta(t, p.x, p.z, 1.5); });
 
+    // punto d'ombra sul pavimento utile, altrimenti null
+    const sulPavimento = (d, H, lati = R_LATI) => {
+      const q = ombra(lat, d, H, h); if (!q) return null;
+      return Math.hypot(...q) <= (Math.abs(Math.atan2(q[0], -q[1])) / RAD < azE ? R_NORD : lati) ? q : null;
+    };
+
     // linee orarie: la punta dell'ombra alla stessa ora, da un solstizio all'altro
     e.ore = [];
     for (let H = 4; H <= 20; H++) {
       const pt = [];
-      for (let i = 0; i <= 60; i++) { const q = ombra(lat, OBLIQ - i * OBLIQ / 30, H, h); if (q && Math.hypot(...q) <= R_LINEE) pt.push(q); }
+      const lati = sulPavimento(-OBLIQ, H) ? R_NORD : R_LATI; // se arriva al solstizio d'inverno, la linea non va interrotta
+      for (let i = 0; i <= 60; i++) { const q = sulPavimento(OBLIQ - i * OBLIQ / 30, H, lati); if (q) pt.push(q); }
       if (pt.length < 2) continue;
       const fine = pt.reduce((a, b) => Math.hypot(...b) > Math.hypot(...a) ? b : a), altro = pt[0] === fine ? pt[1] : pt.at(-2);
       const l = Math.hypot(fine[0] - altro[0], fine[1] - altro[1]) || 1, k = .62 / l;
       e.ore.push({ H, m: striscia(pt, H === 12 ? .1 : .055, .03, mLin.ora), s: scritta(String(H), fine[0] + (fine[0] - altro[0]) * k, fine[1] + (fine[1] - altro[1]) * k, 1) });
     }
+    // mezz'ore, solo da ottobre a febbraio: li' le ore sono distanti e c'e' posto
+    e.mezze = [];
+    for (let H = 4.5; H < 20; H++) {
+      const pt = []; for (let i = 0; i <= 20; i++) { const q = sulPavimento(CONFINI[0] + (CONFINI[2] - CONFINI[0]) * i / 20, H); if (q) pt.push(q); }
+      if (pt.length > 5) e.mezze.push(striscia(pt, .03, .029, mLin.mezza));
+    }
     // linee delle date: il cammino della punta in un giorno, ai sette confini di mese
     const nomi = ['21 dic', '20 gen · 22 nov', '19 feb · 23 ott', '20 mar · 23 set', '20 apr · 23 ago', '21 mag · 23 lug', '21 giu'];
     e.date = CONFINI.map((d, i) => {
       const pt = [], a = oraAlba(lat, d, 0);
-      for (let j = 0; j <= 240; j++) { const q = ombra(lat, d, a + (24 - 2 * a) * j / 240, h); if (q && Math.hypot(...q) <= R_LINEE) pt.push(q); }
+      for (let j = 0; j <= 240; j++) { const q = sulPavimento(d, a + (24 - 2 * a) * j / 240); if (q) pt.push(q); }
       const id = i === 0 ? 'inverno' : i === 3 ? 'equinozio' : i === 6 ? 'estate' : null;
       // scritte dove non passano linee: sopra la curva d'inverno, sotto quella d'estate, in testa alla retta d'equinozio
-      const q = ombra(lat, d, 12, h), dentro = q && Math.hypot(...q) < R_LINEE;
+      const q = sulPavimento(d, 12), dentro = !!q;
       const [x, z] = !dentro ? [0, 0] : i === 3 ? [Math.min(...pt.map(p => p[0])) + 1.7, q[1] - .45] : [0, i ? Math.max(q[1], 0) + 1.4 : q[1] - 1.6];
       return { d, m: pt.length > 1 ? striscia(pt, id ? .1 : .045, .034, id ? mLin[id] : mLin.ora) : null,
         s: id && dentro ? scritta(nomi[i], x, z, i === 3 ? .72 : .95, '#' + COL[id].toString(16).padStart(6, '0')) : null };
@@ -231,6 +244,7 @@ export function creaTempio(scena) {
     e.porte.forEach((p, i) => { const k = scala(v('porte'), i, 12); scopri(p.m, k); p.s.visible = k > .9; });
     e.cardinali.forEach((m, i) => m.visible = v('porte') > i / 4);
     e.ore.forEach((o, i) => { const k = v('ore') >= 1 ? 1 : scala(v('ore'), i, e.ore.length, 1.5); scopri(o.m, k); o.s.visible = k > .9; });
+    e.mezze.forEach(m => scopri(m, (v('ore') - .9) * 10));
     e.date.forEach((o, i) => { const k = scala(v('date'), i, 7, 1.2); if (o.m) scopri(o.m, k); if (o.s) o.s.visible = k > .9; });
     e.persona.visible = v('persona') > 0;
   }

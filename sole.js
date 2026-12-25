@@ -58,8 +58,12 @@ export function ombra(lat, decl, ora, h) {
   return y > .005 ? [-x / y * h, -z / y * h] : null;
 }
 
-/** Altezza dell'asta perche' l'ombra di mezzogiorno al solstizio d'inverno resti nella piazza. */
-export const altezzaAsta = lat => Math.round(20 * Math.max(1.2, Math.min(2.5, 8 * tan(90 - lat - OBLIQ)))) / 20;
+/** Altezza dell'asta perche' al solstizio d'inverno l'ombra delle 9 e delle 15 cada a 10,5 m, sul pavimento.
+ *  Oltre 2,2 m non serve; sotto 1,2 m le linee d'estate si stringerebbero troppo attorno all'asta. */
+export function altezzaAsta(lat) {
+  const alt = altAz(lat, -OBLIQ, 9).alt;
+  return Math.round(20 * Math.max(1.2, Math.min(2.2, 10.5 * tan(Math.max(0, alt))))) / 20;
+}
 
 /** Giorni dell'anno di equinozi e solstizi. */
 export function stagioni(anno, lonLuogo) {
