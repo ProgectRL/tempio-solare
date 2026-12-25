@@ -2,6 +2,10 @@
 
 Una piazza circolare di pietra con finestre rivolte alle albe e ai tramonti di equinozi e solstizi, e al centro un'asta che fa da meridiana. Si apre nel browser, su telefono e computer.
 
+**Apri l'app:** https://progectrl.github.io/tempio-solare/
+
+**Installarla:** su Android, in Chrome, tocca «Installa l'app» oppure menu e poi «Aggiungi a schermata Home»; su iPhone, in Safari, Condividi e poi «Aggiungi alla schermata Home». Dopo la prima apertura funziona anche senza rete.
+
 - **Il tempio:** scegli data, ora e luogo; il sole si sposta e l'ombra segna ora solare e periodo dell'anno.
 - **Costruiscilo:** 14 passi animati, dal primo palo alle linee sul pavimento, con le misure calcolate per il luogo scelto.
 
@@ -13,6 +17,8 @@ Serve un piccolo server locale, perché i browser non caricano i moduli da `file
 
 poi apri `http://localhost:8000`. Non c'è compilazione. I test sul calcolo del sole: `npm test` (Node 20 o successivo).
 
+Dopo ogni modifica lancia `npm run versione`: aggiorna l'impronta in `sw.js`, da cui i telefoni capiscono che c'è una versione nuova.
+
 ## File
 
 | File | Contenuto |
@@ -21,7 +27,9 @@ poi apri `http://localhost:8000`. Non c'è compilazione. I test sul calcolo del 
 | `tempio.js` | pietre, pavimento e linee della meridiana, calcolati dalla latitudine |
 | `cantiere.js` | i 14 passi della costruzione |
 | `app.js` | cielo, luce, punti di vista, comandi |
-| `test/` | test di `sole.js` |
+| `sw.js`, `manifest.webmanifest`, `icone/` | installazione e uso senza rete |
+| `strumenti/versione.js` | impronta dei file per `sw.js` |
+| `test/` | test del calcolo del sole e dell'app installabile |
 
 ## Come è orientato
 
@@ -37,4 +45,4 @@ Fonte: [1 Enoch 72](https://sacred-texts.com/bib/boe/boe075.htm), traduzione di 
 
 ## Licenze
 
-[Three.js](https://threejs.org/) è incluso in `lib/` con licenza MIT.
+[Three.js](https://threejs.org/) è incluso in `lib/` con licenza MIT. I caratteri Marcellus e Figtree sono in `font/` con licenza SIL OFL 1.1.

@@ -185,6 +185,14 @@ function modo(m) {
 $('tab-tempio').onclick = () => modo('tempio'); $('tab-cantiere').onclick = () => modo('cantiere');
 document.querySelector('[role=tablist]').onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { const m = S.modo === 'tempio' ? 'cantiere' : 'tempio'; modo(m); $('tab-' + m).focus(); } };
 
+// ---------- installazione e uso senza rete ----------
+const mostraInvito = () => { $('installa').hidden = !window.invito; };
+addEventListener('invito', mostraInvito); mostraInvito();
+addEventListener('appinstalled', () => { window.invito = null; mostraInvito(); });
+$('installa').onclick = async () => { const i = window.invito; if (!i) return; window.invito = null; mostraInvito(); await i.prompt(); }; // un invito vale una volta sola
+if (matchMedia('(display-mode: standalone)').matches) $('come-installare').hidden = true;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
 // ---------- ciclo: si ridisegna solo quando serve ----------
 let prima = 0;
 function avanza(dt) {

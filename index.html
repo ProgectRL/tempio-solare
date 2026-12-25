@@ -5,9 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tempio solare</title>
 <meta name="claude:search" content="Un tempio solare in 3D: piazza circolare di pietra con finestre sulle albe e i tramonti di equinozi e solstizi e una meridiana al centro. Si scelgono data, ora e luogo e l'ombra si muove davvero; una seconda parte mostra la costruzione in 14 passi animati. Ispirato alle sei porte del sole nel Libro di Enoch. Modello 3D interattivo, orologio solare, osservatorio in pietra.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c4a86'/%3E%3Ccircle cx='16' cy='17' r='5' fill='%23ffd23f'/%3E%3Cpath d='M6 9h20v4h-3v13h-4V13h-6v13H9V13H6z' fill='%23e9dfcb'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;600&display=swap">
+<meta name="description" content="Un tempio solare in 3D con meridiana funzionante e costruzione passo per passo">
+<meta name="theme-color" content="#1c4a86">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
 <style>
+@font-face{font-family:Marcellus;src:url(font/marcellus-400.woff2);font-display:swap}
+@font-face{font-family:Figtree;font-weight:400;src:url(font/figtree-400.woff2);font-display:swap}
+@font-face{font-family:Figtree;font-weight:600;src:url(font/figtree-600.woff2);font-display:swap}
 :root{color-scheme:dark;--blu:#1c4a86;--scuro:#123562;--ink:#fff;--sole:#ffd23f;--tenue:#cfe0f5}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -17,9 +23,9 @@ body{margin:0;background:var(--blu);color:var(--ink);font:16px/1.45 Figtree,syst
 #attesa{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#10243f;padding:16px}
 h1{position:absolute;top:12px;left:16px;margin:0;font:400 32px/1.05 Marcellus,Georgia,serif;pointer-events:none;text-shadow:0 1px 10px #0009}
 #camere{position:absolute;left:16px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
-#info{position:absolute;top:8px;right:12px}
+#alto{position:absolute;top:8px;right:12px;display:grid;gap:6px;justify-items:end}
 button,select{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;border:0;border-radius:6px;padding:0 14px;background:var(--scuro);color:var(--ink);cursor:pointer}
-#camere button,#info{background:#0d2547cc;font-size:14px}
+#camere button,#alto button{background:#0d2547cc;font-size:14px}
 button[aria-pressed=true],button[aria-selected=true],.si{background:var(--sole)!important;color:#172a45}
 :focus-visible{outline:3px solid var(--sole);outline-offset:2px}
 #pannello{padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;max-height:56vh;overflow-y:auto}
@@ -46,13 +52,17 @@ dialog::backdrop{background:#0a1a33bb}dialog h2{margin:18px 0 4px}dialog h2:firs
 @media(min-width:860px){body{grid-template:minmax(0,1fr)/minmax(0,1fr) 380px}#pannello{max-height:none;align-content:start;padding:20px}h1{font-size:44px}#testo{min-height:12em}#titolo{min-height:0}}
 @media(max-height:760px) and (max-width:859px){#ora{font-size:36px}#pannello{gap:6px;padding-top:8px}}
 </style>
+<script>
+// l'invito a installare puo' arrivare prima che il modello sia pronto: si ascolta subito
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.invito = e; dispatchEvent(new Event('invito')); });
+</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
 <main id="vista">
   <p id="attesa">Sto preparando le pietre…</p>
   <h1>Tempio solare</h1>
-  <button id="info">Come funziona</button>
+  <div id="alto"><button id="info">Come funziona</button><button id="installa" class="si" hidden>Installa l'app</button></div>
   <div id="camere" role="group" aria-label="Punto di vista"></div>
 </main>
 <section id="pannello" aria-label="Comandi">
@@ -85,6 +95,8 @@ dialog::backdrop{background:#0a1a33bb}dialog h2{margin:18px 0 4px}dialog h2:firs
   <h2>Che cosa dice il Libro di Enoch</h2>
   <p>Il capitolo 72 (Libro dei Luminari) descrive sei porte a oriente da cui il sole sorge e sei a occidente in cui tramonta, con molte finestre ai lati. Il sole passa da una porta all'altra nei dodici mesi di un anno di 364 giorni, e il testo divide giorno e notte in 18 parti: 9 e 9 agli equinozi, 12 e 6 nel giorno più lungo.</p>
   <p>Il testo descrive il cielo: non dà istruzioni per costruire una piazza, un cerchio di pietre o una meridiana. Quelle parti, le misure e i passi del cantiere sono un progetto nostro. L'idea di Enoch come costruttore di un osservatorio di pietra viene da «Uriel's Machine» di Knight e Lomas, un libro moderno che gli archeologi considerano pseudoscienza.</p>
+  <div id="come-installare"><h2>Installare l'app</h2>
+  <p>Su Android, in Chrome: tocca «Installa l'app» in alto o, se non c'è, il menu e poi «Aggiungi a schermata Home» o «Installa app». Su iPhone, in Safari: Condividi, poi «Aggiungi alla schermata Home». Dopo la prima apertura funziona anche senza rete.</p></div>
   <p>Fonti: <a href="https://sacred-texts.com/bib/boe/boe075.htm">1 Enoch 72</a> e <a href="https://sacred-texts.com/bib/boe/boe080.htm">77</a> nella traduzione di R. H. Charles; <a href="https://en.wikipedia.org/wiki/Uriel%27s_Machine">Uriel's Machine</a>.</p>
   <form method="dialog"><button>Chiudi</button></form>
 </dialog>

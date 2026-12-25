@@ -1,1 +1,1 @@
-{ "name": "tempio-solare", "private": true, "type": "module", "scripts": { "test": "node --test" } }
+{ "name": "tempio-solare", "private": true, "type": "module", "scripts": { "test": "node --test", "versione": "node strumenti/versione.js" } }
