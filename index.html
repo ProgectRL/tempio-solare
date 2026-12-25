@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempio solare</title>
+<meta name="claude:search" content="Un tempio solare in 3D: piazza circolare di pietra con finestre sulle albe e i tramonti di equinozi e solstizi e una meridiana al centro. Si scelgono data, ora e luogo e l'ombra si muove davvero; una seconda parte mostra la costruzione in 14 passi animati. Ispirato alle sei porte del sole nel Libro di Enoch. Modello 3D interattivo, orologio solare, osservatorio in pietra.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c4a86'/%3E%3Ccircle cx='16' cy='17' r='5' fill='%23ffd23f'/%3E%3Cpath d='M6 9h20v4h-3v13h-4V13h-6v13H9V13H6z' fill='%23e9dfcb'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--blu:#1c4a86;--scuro:#123562;--ink:#fff;--sole:#ffd23f;--tenue:#cfe0f5}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--blu);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#vista{position:relative;overflow:hidden;background:#9cc3e6}
+#vista canvas{display:block;width:100%;height:100%;touch-action:none}
+#attesa{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#10243f;padding:16px}
+h1{position:absolute;top:12px;left:16px;margin:0;font:400 32px/1.05 Marcellus,Georgia,serif;pointer-events:none;text-shadow:0 1px 10px #0009}
+#camere{position:absolute;left:16px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+#info{position:absolute;top:8px;right:12px}
+button,select{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;border:0;border-radius:6px;padding:0 14px;background:var(--scuro);color:var(--ink);cursor:pointer}
+#camere button,#info{background:#0d2547cc;font-size:14px}
+button[aria-pressed=true],button[aria-selected=true],.si{background:var(--sole)!important;color:#172a45}
+:focus-visible{outline:3px solid var(--sole);outline-offset:2px}
+#pannello{padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;max-height:56vh;overflow-y:auto}
+.riga{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.schede{display:grid;grid-template-columns:1fr 1fr;background:var(--scuro);border-radius:6px}
+#letture{display:flex;gap:14px;align-items:center}
+#ora{font:400 42px/1 Marcellus,Georgia,serif;font-variant-numeric:tabular-nums;flex:none;min-width:2.9em}
+#letture p{margin:0}#dettagli{color:var(--tenue);font-size:14px}
+label.cursore{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;color:var(--tenue)}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sole);background:none}
+.eventi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.eventi button{font-size:13px;line-height:1.15;padding:0 2px}
+.gioca{font-size:14px;padding:0 12px}
+select{flex:1 1 180px;font-weight:400}
+#enoch{font-size:14px;margin:0;color:var(--tenue)}#enoch b{color:var(--sole)}
+#passi{display:flex;gap:3px}#passi button{flex:1;min-height:44px;padding:0;background:none;position:relative}
+#passi button::after{content:"";position:absolute;inset:18px 0;border-radius:3px;background:var(--scuro)}
+#passi button.fatto::after{background:#8fb6e6}#passi button[aria-current]::after{background:var(--sole);inset:14px 0}
+h2{font:400 24px/1.15 Marcellus,Georgia,serif;margin:0}
+#testo{margin:0;min-height:8.7em}#titolo{min-height:2.3em}
+.comandi{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}
+dialog{border:0;border-radius:8px;padding:20px;max-width:640px;width:calc(100% - 32px);max-height:86vh;overflow:auto;background:#fff;color:#14243a;color-scheme:light}
+dialog::backdrop{background:#0a1a33bb}dialog h2{margin:18px 0 4px}dialog h2:first-child{margin-top:0}dialog p{margin:0 0 8px;max-width:68ch}dialog a{color:#1c4a86}
+[hidden]{display:none!important}
+@media(min-width:860px){body{grid-template:minmax(0,1fr)/minmax(0,1fr) 380px}#pannello{max-height:none;align-content:start;padding:20px}h1{font-size:44px}#testo{min-height:12em}#titolo{min-height:0}}
+@media(max-height:760px) and (max-width:859px){#ora{font-size:36px}#pannello{gap:6px;padding-top:8px}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<main id="vista">
+  <p id="attesa">Sto preparando le pietre…</p>
+  <h1>Tempio solare</h1>
+  <button id="info">Come funziona</button>
+  <div id="camere" role="group" aria-label="Punto di vista"></div>
+</main>
+<section id="pannello" aria-label="Comandi">
+  <div class="schede" role="tablist">
+    <button role="tab" id="tab-tempio" aria-selected="true" aria-controls="p-tempio">Il tempio</button>
+    <button role="tab" id="tab-cantiere" aria-selected="false" aria-controls="p-cantiere">Costruiscilo</button>
+  </div>
+  <div id="p-tempio" role="tabpanel" aria-labelledby="tab-tempio" style="display:grid;gap:8px">
+    <div id="letture"><div id="ora"></div><div><p id="data"></p><p id="dettagli"></p></div></div>
+    <label class="cursore" for="c-ora">Ora<input type="range" id="c-ora" min="0" max="24" step="0.05"><button class="gioca" id="g-ora">Scorri il giorno</button></label>
+    <label class="cursore" for="c-giorno">Data<input type="range" id="c-giorno" min="1" max="365" step="1"><button class="gioca" id="g-giorno">Scorri l'anno</button></label>
+    <div class="eventi" id="eventi"></div>
+    <div class="riga"><select id="luogo" aria-label="Luogo"></select><button class="gioca" id="adesso">Adesso</button></div>
+    <label class="cursore" for="c-lat" id="r-lat" hidden>Lat.<input type="range" id="c-lat" min="0" max="60" step="0.5"><span id="v-lat"></span></label>
+    <p id="enoch"></p>
+  </div>
+  <div id="p-cantiere" role="tabpanel" aria-labelledby="tab-cantiere" style="display:grid;gap:8px" hidden>
+    <div id="passi"></div>
+    <h2 id="titolo"></h2>
+    <p id="testo"></p>
+    <div class="comandi"><button id="indietro">Indietro</button><button id="va">Pausa</button><button id="avanti">Avanti</button></div>
+  </div>
+</section>
+<dialog id="guida" aria-labelledby="gt">
+  <h2 id="gt">Leggere la meridiana</h2>
+  <p>Guarda l'ombra della piccola sfera in cima all'asta, segnata da un anello giallo. Le linee scure con i numeri danno l'ora; quelle che le attraversano danno la data: rossa il solstizio d'estate, ocra gli equinozi, blu il solstizio d'inverno. D'inverno l'ombra è lunga, d'estate è corta.</p>
+  <p>Le ore sono solari vere: le 12 sono il momento in cui il sole passa a sud. L'orologio differisce per la longitudine, l'equazione del tempo e l'ora legale; il pannello mostra entrambi.</p>
+  <h2>Le finestre</h2>
+  <p>A est ci sono tre finestre per l'alba (solstizio d'estate, equinozi, solstizio d'inverno), a ovest tre per il tramonto. In quei giorni il sole basso passa dalla finestra e raggiunge l'asta. All'equinozio il sole sorge esattamente a est e tramonta a ovest; il sud è dove si trova a mezzogiorno (a nord del tropico), dietro la porta sud. L'orizzonte è considerato piatto: con colline attorno, l'alba visibile si sposta.</p>
+  <h2>Che cosa dice il Libro di Enoch</h2>
+  <p>Il capitolo 72 (Libro dei Luminari) descrive sei porte a oriente da cui il sole sorge e sei a occidente in cui tramonta, con molte finestre ai lati. Il sole passa da una porta all'altra nei dodici mesi di un anno di 364 giorni, e il testo divide giorno e notte in 18 parti: 9 e 9 agli equinozi, 12 e 6 nel giorno più lungo.</p>
+  <p>Il testo descrive il cielo: non dà istruzioni per costruire una piazza, un cerchio di pietre o una meridiana. Quelle parti, le misure e i passi del cantiere sono un progetto nostro. L'idea di Enoch come costruttore di un osservatorio di pietra viene da «Uriel's Machine» di Knight e Lomas, un libro moderno che gli archeologi considerano pseudoscienza.</p>
+  <p>Fonti: <a href="https://sacred-texts.com/bib/boe/boe075.htm">1 Enoch 72</a> e <a href="https://sacred-texts.com/bib/boe/boe080.htm">77</a> nella traduzione di R. H. Charles; <a href="https://en.wikipedia.org/wiki/Uriel%27s_Machine">Uriel's Machine</a>.</p>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
