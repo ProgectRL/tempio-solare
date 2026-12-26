@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
-import { RAD, OBLIQ, sole, istante, oraSolare, altAz, oraAlba, stagioni, enoch } from './sole.js';
-import { creaTempio, clamp, R } from './tempio.js';
+import { RAD, OBLIQ, sole, istante, oraSolare, altAz, azAlba, oraAlba, stagioni, enoch } from './sole.js';
+import { creaTempio, clamp, polare, R, MISURE } from './tempio.js';
 import { passi } from './cantiere.js';
 
 const $ = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const LUOGHI = [
 const QUI = LUOGHI.length - 1; // in fondo all'elenco, cosi' gli indici gia' salvati restano validi; nel menu sta in cima
 const ANNO = new Date().getFullYear(), GIORNI = new Date(ANNO, 1, 29).getMonth() === 1 ? 366 : 365;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { modo: 'tempio', giorno: 172, ora: 8.5, luogo: QUI, lat: 45, passo: 0, t: 0, va: false, gioca: null, adesso: false };
+const S = { modo: 'tempio', giorno: 172, ora: 8.5, luogo: QUI, lat: 45, passo: 0, t: 0, va: false, gioca: null, adesso: false, momento: null };
 try { Object.assign(S, JSON.parse(localStorage.getItem('tempio') || '{}')); } catch { /* memoria non disponibile */ }
 const vecchio = window.claude?.hot?.data; if (vecchio && 'giorno' in vecchio) Object.assign(S, vecchio);
 S.gioca = null; S.va = false; S.t = 0; 
@@ -35,8 +35,8 @@ ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.shadowMap.enabled = true; 
 vista.prepend(ren.domElement); ren.domElement.setAttribute('aria-label', 'Modello 3D del tempio: trascina per girare, pizzica per avvicinarti'); ren.domElement.setAttribute('role', 'img');
 const orb = new OrbitControls(cam, ren.domElement);
 orb.enableDamping = !calmo; orb.maxPolarAngle = Math.PI * .53; orb.minDistance = .5; orb.maxDistance = 90;
-let sporco = true, volo = null;
-orb.addEventListener('change', () => sporco = true); orb.addEventListener('start', () => volo = null);
+let sporco = true, volo = null, segue = null;
+orb.addEventListener('change', () => sporco = true); orb.addEventListener('start', () => { volo = null; segue = null; });
 
 const luce = new T.DirectionalLight(0xffffff, 3); luce.castShadow = true; luce.shadow.mapSize.set(2048, 2048);
 Object.assign(luce.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 130 }); luce.shadow.bias = -.0006; luce.shadow.normalBias = .02;
@@ -45,34 +45,36 @@ scena.add(luce, luce.target, ambiente); scena.fog = new T.Fog(0xffffff, 60, 400)
 
 // cielo: colori in sRGB scritti direttamente, perche' lo shader non passa dalla conversione di three
 const grezzo = h => new T.Color().setHex(h, T.LinearSRGBColorSpace);
-const uC = { sole: { value: new T.Vector3() }, alto: { value: grezzo(0) }, basso: { value: grezzo(0) }, caldo: { value: 0 } };
+const uC = { sole: { value: new T.Vector3() }, alto: { value: grezzo(0) }, basso: { value: grezzo(0) }, caldo: { value: 0 }, disco: { value: 1 } };
 const cielo = new T.Mesh(new T.SphereGeometry(900, 48, 32), new T.ShaderMaterial({
   side: T.BackSide, depthWrite: false, fog: false, uniforms: uC,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 sole,alto,basso;uniform float caldo;void main(){vec3 n=normalize(d);
+  fragmentShader: `varying vec3 d;uniform vec3 sole,alto,basso;uniform float caldo,disco;void main(){vec3 n=normalize(d);
     vec3 c=mix(basso,alto,pow(clamp(n.y,0.,1.),.55));float a=max(dot(n,sole),0.);
-    c+=vec3(1.,.55,.2)*caldo*pow(a,6.)*(1.-clamp(n.y*2.,0.,1.))*.7;
-    c+=vec3(1.,.85,.6)*pow(a,90.)*.35;c=mix(c,vec3(1.,.97,.86),smoothstep(.99965,.9998,a));gl_FragColor=vec4(c,1.);}`,
+    c+=vec3(1.,.55,.2)*caldo*pow(a,6.)*(1.-clamp(n.y*2.,0.,1.))*.34;
+    c+=vec3(1.,.85,.6)*pow(a,90.)*mix(.35,.08,caldo);c=mix(c,mix(vec3(1.,.97,.86),vec3(1.,.8,.16),caldo),disco*smoothstep(.99965,.9998,a));gl_FragColor=vec4(c,1.);}`,
 })); scena.add(cielo);
 const stelle = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: 0xffffff, size: 1.7, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false }));
 { const p = []; let k = 0; while (p.length < 2100) { k++; const y = (k * .618034) % 1, a = k * 2.39996 + Math.sin(k * 12.9) * 3, r = Math.sqrt(1 - y * y); p.push(Math.cos(a) * r * 800, y * 800, Math.sin(a) * r * 800); }
   stelle.geometry.setAttribute('position', new T.Float32BufferAttribute(p, 3)); scena.add(stelle); }
 
 // didattica: arco del sole attorno al tempio, raggio che passa dalla sfera, anello sulla punta dell'ombra
-const D = 21, aiuti = new T.Group(); scena.add(aiuti);
+const aiuti = new T.Group(); scena.add(aiuti);
 const mArco = new T.LineBasicMaterial({ color: 0xffd23f, fog: false }), arcoSole = new T.Line(new T.BufferGeometry(), mArco);
 const palla = new T.Mesh(new T.SphereGeometry(.55, 24, 16), new T.MeshBasicMaterial({ color: 0xffdf6b, fog: false }));
 const raggio = new T.Mesh(new T.CylinderGeometry(.022, .022, 1, 6).translate(0, .5, 0).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .8 }));
 const anello = new T.Mesh(new T.RingGeometry(.2, .32, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd23f }));
-const fascio = new T.Mesh(new T.PlaneGeometry(1.2, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), new T.MeshBasicMaterial({ color: 0xffc861, transparent: true, opacity: .3, depthWrite: false, blending: T.AdditiveBlending }));
-aiuti.add(arcoSole, palla, raggio, anello, fascio);
+const fascio = new T.Mesh(new T.PlaneGeometry(MISURE.LUCE - .1, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), new T.MeshBasicMaterial({ color: 0xffc861, transparent: true, opacity: .3, depthWrite: false, blending: T.AdditiveBlending }));
+// tacche sull'arco delle porte: il punto esatto dell'alba e del tramonto del giorno
+const tacche = [0, 1].map(() => new T.Mesh(new T.PlaneGeometry(.16, .8).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xd93a12 })));
+aiuti.add(arcoSole, palla, raggio, anello, fascio, ...tacche);
 
 const tempio = creaTempio(scena);
 let st, P, dati, sigla = '';
 const luogo = () => { const l = LUOGHI[S.luogo]; if (l.qui) return pos ? { ...pos, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : LUOGHI[riserva].tz ? LUOGHI[riserva] : LUOGHI[0]; return l.tz ? l : { ...l, lat: S.lat }; };
 
 function costruisci() {
-  const l = luogo(); st = stagioni(ANNO, l.lon); dati = tempio.costruisci(l.lat); P = passi(dati, st.map(s => s.giorno)); sigla = ''; segui(); sporco = true;
+  const l = luogo(); st = stagioni(ANNO, l.lon); dati = tempio.costruisci(l.lat); P = passi(dati, st.map(s => s.giorno)); sigla = ''; segui(); if (S.momento) al(S.momento); sporco = true;
 }
 
 const mescola = (a, b, t) => grezzo(a).lerp(grezzo(b), clamp(t));
@@ -92,10 +94,13 @@ function disegnaCielo(giorno, ora) {
   stelle.material.opacity = clamp(-a / 10); stelle.visible = a < 0;
 
   // arco del giorno
+  // Da vicino l'arco sta in cielo e coincide col sole vero; dall'alto diventa una cupola attorno alla piazza,
+  // perche' il cielo non si vede. Mai tutti e due i soli insieme: da un lato sembrerebbero disallineati.
+  const vicino = cam.position.y < 12, D = vicino ? 700 : 21; uC.disco.value = vicino ? 1 : 0;
   const h = dati.h, a0 = oraAlba(l.lat, s.decl, 0), pt = [];
   for (let i = 0; i <= 90; i++) { const d = altAz(l.lat, s.decl, a0 + (24 - 2 * a0) * i / 90).dir; pt.push(new T.Vector3(d[0] * D, d[1] * D + h, d[2] * D)); }
   arcoSole.geometry.dispose(); arcoSole.geometry = new T.BufferGeometry().setFromPoints(pt);
-  const su = a > 0; palla.visible = su; palla.position.set(v.x * D, v.y * D + h, v.z * D);
+  const su = a > 0; palla.visible = su && !vicino; palla.position.set(v.x * D, v.y * D + h, v.z * D);
   const cima = new T.Vector3(0, h, 0), q = su ? new T.Vector3(-v.x / v.y * h, .06, -v.z / v.y * h) : null, r = q && Math.hypot(q.x, q.z);
   const segna = su && tempio.stato.asta > 0; anello.visible = segna && r < R + 1.4;
   raggio.visible = segna;
@@ -103,7 +108,10 @@ function disegnaCielo(giorno, ora) {
   // fascio di luce quando il sole basso e' dentro una finestra gia' costruita
   const f = a > -.9 && a < 9 && tempio.stato.architravi >= 1 && dati.finestre.slice(0, 6).find(f => Math.abs(f.az - p.az) < 2.2);
   fascio.visible = !!f;
-  if (f) { fascio.position.copy(new T.Vector3(-v.x, 0, -v.z).setLength(6)).setY(.07); fascio.rotation.y = -p.az * RAD; fascio.scale.set(1, 1, R + 6); fascio.material.opacity = 1.1 * clamp((9 - a) / 6); }
+  if (f) { // la luce che passa dall'apertura: parte dal centro della finestra, nella direzione del sole
+    fascio.position.copy(polare(f.az, R)).sub(polare(p.az, R + 6)).setY(.07); fascio.rotation.y = -p.az * RAD; fascio.scale.set(1, 1, R + 6); fascio.material.opacity = 1.1 * clamp((9 - a) / 6); }
+  const A = azAlba(l.lat, s.decl);
+  tacche.forEach((m, i) => { const z = i ? 360 - A : A; m.visible = S.modo === 'tempio'; m.position.copy(polare(z, 12.9, .06)); m.rotation.y = -z * RAD; });
   if (S.modo === 'tempio') tempio.accendi(enoch(s.lon).porta); else tempio.accendi(0);
   return { ms, s, p, a0, finestra: f, ombra: r };
 }
@@ -112,18 +120,25 @@ function disegnaCielo(giorno, ora) {
 const VISTE = {
   panorama: { nome: 'Panorama', da: [8, 16, 25], a: [0, 0, .5] },
   alto: { nome: 'Dall\'alto', da: [0, 40, 6], a: [0, 0, -.5] },
-  est: { nome: 'Alba', da: [-6.5, 2.7, 0], a: [R, 1.7, 0], fermo: 1 },
-  ovest: { nome: 'Tramonto', da: [6.5, 2.7, 0], a: [-R, 1.7, 0], fermo: 1 },
+  est: { nome: 'Alba', segue: 'alba', dist: 6.5, y: 2.7, ay: 1.7 },
+  ovest: { nome: 'Tramonto', segue: 'tramonto', dist: 6.5, y: 2.7, ay: 1.7 },
   vicino: { da: [3.5, 4, 8], a: [0, .9, 0] },
   nord: { da: [2, 13, 12], a: [0, 0, -2] },
   cantiere: { da: [27, 15, 21], a: [2, 0, 0] },
-  mira: { da: [-19, 8, 0], a: [3, 3, 0] }, miraO: { da: [19, 8, 0], a: [-3, 3, 0] },
+  mira: { segue: 'sole', dist: 22, y: 8, ay: 3.5 }, miraO: { segue: 'sole', dist: 22, y: 8, ay: 3.5 },
 };
 $('camere').innerHTML = Object.entries(VISTE).filter(([, v]) => v.nome).map(([k, v]) => `<button data-v="${k}">${v.nome}</button>`).join('');
-$('camere').onclick = e => { const v = e.target.dataset.v; if (v) vai(v); };
+$('camere').onclick = e => { const v = e.target.dataset.v; if (!v) return; if (VISTE[v].segue) al(VISTE[v].segue); vai(v); };
+/** Punto di vista dietro l'asta, sulla retta che va al sole: cosi' asta, finestra e sole stanno in fila. */
+function allineata(v) {
+  const l = luogo(), [g, o] = S.modo === 'cantiere' ? P[S.passo].cielo(S.t) : [Math.floor(S.giorno), S.ora], d = sole(istante(ANNO, g, o, l.lon)).decl;
+  const A = azAlba(l.lat, d), az = v.segue === 'alba' ? A : v.segue === 'tramonto' ? 360 - A : altAz(l.lat, d, o).az;
+  return { da: polare(az + 180, v.dist, v.y), a: polare(az, v.segue === 'sole' ? 3 : R, v.ay) };
+}
 function vai(k, subito = calmo) {
-  const v = VISTE[k], a = new T.Vector3(...v.a), da = new T.Vector3(...v.da);
-  if (!v.fermo) da.sub(a).multiplyScalar(Math.max(1, 1.18 / cam.aspect)).add(a); // sugli schermi stretti ci si allontana
+  const v = VISTE[k]; segue = v.segue ? v : null;
+  const { da, a } = segue ? allineata(v) : { da: new T.Vector3(...v.da), a: new T.Vector3(...v.a) };
+  if (!segue) da.sub(a).multiplyScalar(Math.max(1, 1.18 / cam.aspect)).add(a); // sugli schermi stretti ci si allontana
   volo = { da0: cam.position.clone(), a0: orb.target.clone(), da, a, t: subito ? 1 : 0 }; sporco = true;
 }
 
@@ -149,11 +164,12 @@ function scriviTempio(c) {
   $('enoch').innerHTML = `Enoch: il sole sorge dalla <b>porta ${n.porta}</b>, con circa ${num(n.parti)} parti di giorno su 18 (${durata(n.parti / 18 * 24)}). Qui il giorno dura ${durata(24 - 2 * alba)}.`;
   $('c-ora').value = S.ora; $('c-giorno').value = S.giorno; $('c-lat').value = S.lat; $('luogo').value = S.luogo;
   $('r-lat').hidden = S.luogo === QUI || !!LUOGHI[S.luogo].tz; $('nota').textContent = avviso; $('nota').hidden = !avviso; $('v-lat').textContent = num(S.lat) + '° N';
+  document.querySelectorAll('#eventi button').forEach((b, i) => b.setAttribute('aria-pressed', Math.floor(S.giorno) === st[i].giorno));
   $('adesso').setAttribute('aria-pressed', S.adesso);
   for (const k of ['ora', 'giorno']) { const b = $('g-' + k), on = S.gioca === k; b.classList.toggle('si', on); b.textContent = on ? 'Ferma' : k === 'ora' ? 'Scorri il giorno' : 'Scorri l\'anno'; }
 }
-$('c-ora').oninput = e => { S.ora = +e.target.value; S.gioca = null; S.adesso = false; sporco = true; };
-$('c-giorno').oninput = e => { S.giorno = +e.target.value; S.gioca = null; S.adesso = false; sporco = true; };
+$('c-ora').oninput = e => { S.ora = +e.target.value; S.gioca = S.momento = null; S.adesso = false; sporco = true; };
+$('c-giorno').oninput = e => { S.giorno = +e.target.value; S.gioca = S.momento = null; S.adesso = false; sporco = true; };
 $('c-lat').oninput = e => { S.lat = +e.target.value; costruisci(); salva(); };
 $('luogo').onchange = e => { S.luogo = +e.target.value; avviso = ''; cerca++; if (S.luogo === QUI) trova(); else { riserva = S.luogo; costruisci(); salva(); } };
 
@@ -177,18 +193,21 @@ function trova() {
     if (pos) { avviso = `Ultima posizione nota: ${coord(pos)}.`; sporco = true; } else ripiega('Posizione non trovata.');
   }, { timeout: 15000, maximumAge: 6e5 });
 }
-$('g-ora').onclick = e => { e.preventDefault(); S.adesso = false; S.gioca = S.gioca === 'ora' ? null : 'ora'; sporco = true; };
-$('g-giorno').onclick = e => { e.preventDefault(); S.adesso = false; S.gioca = S.gioca === 'giorno' ? null : 'giorno'; sporco = true; };
+$('g-ora').onclick = e => { e.preventDefault(); S.adesso = false; S.momento = null; S.gioca = S.gioca === 'ora' ? null : 'ora'; sporco = true; };
+$('g-giorno').onclick = e => { e.preventDefault(); S.adesso = false; S.momento = null; S.gioca = S.gioca === 'giorno' ? null : 'giorno'; sporco = true; };
+/** Porta l'ora all'alba o al tramonto del giorno: il centro del sole e' sull'orizzonte, il punto su cui sono centrate le finestre. */
+function al(momento) {
+  S.momento = momento; S.gioca = null; S.adesso = false; const l = luogo(); S.giorno = Math.floor(S.giorno);
+  for (let i = 0, d = 0; i < 2; i++) { d = sole(istante(ANNO, S.giorno, i ? S.ora : 12, l.lon)).decl; const o = oraAlba(l.lat, d, .05); S.ora = momento === 'alba' ? o : 24 - o; }
+  sporco = true;
+}
 $('eventi').onclick = e => {
   const i = e.target.dataset.i; if (i === undefined) return;
-  S.giorno = st[i].giorno; S.gioca = null; S.adesso = false; const l = luogo(), d = sole(st[i].ms).decl;
-  S.ora = oraAlba(l.lat, d, 0) + .15; // qualche minuto dopo l'alba: il disco e' appena sopra l'orizzonte
-  const f = [90, dati.azE, 90, dati.azI][i], s = Math.sin(f * RAD), c = -Math.cos(f * RAD);
-  VISTE.finestra = { da: [-s * 6.5 - c * .4, 2.7, -c * 6.5 + s * .4], a: [s * R, 1.7, c * R], fermo: 1 }; vai('finestra');
+  S.giorno = st[i].giorno; al('alba'); vai('est');
 };
 // «Adesso» resta acceso, e segue l'orologio, finche' non si cambia data o ora
 function segui() { if (!S.adesso) return; const q = oraSolare(Date.now(), luogo().lon); S.giorno = Math.min(q.giorno, GIORNI); S.ora = q.ora; sporco = true; }
-$('adesso').onclick = () => { S.adesso = true; S.gioca = null; segui(); };
+$('adesso').onclick = () => { S.adesso = true; S.gioca = S.momento = null; segui(); };
 setInterval(segui, 15000); document.addEventListener('visibilitychange', segui);
 $('info').onclick = () => $('guida').showModal();
 
@@ -234,6 +253,10 @@ function avanza(dt) {
   if (S.modo === 'cantiere' && S.va) {
     const p = P[S.passo], t0 = S.t; S.t = Math.min(1, S.t + dt / p.dura); if (p.vista2 && t0 < .62 && S.t >= .62) vai(p.vista2);
     if (S.t >= 1) S.va = false; sporco = true; }
+  if (segue && dati) {
+    const { da, a } = allineata(segue);
+    if (volo) Object.assign(volo, { da, a }); else if (da.distanceToSquared(cam.position) > 1e-6) { cam.position.copy(da); orb.target.copy(a); sporco = true; }
+  }
   if (volo) {
     volo.t = Math.min(1, volo.t + dt / 1.4); const k = 1 - (1 - volo.t) ** 3;
     cam.position.lerpVectors(volo.da0, volo.da, k); orb.target.lerpVectors(volo.a0, volo.a, k); if (volo.t >= 1) volo = null; sporco = true;
@@ -262,5 +285,5 @@ cam.aspect = vista.clientWidth / vista.clientHeight || 1;
 await Promise.race([document.fonts.load('600 60px Marcellus'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 if (S.luogo === QUI) trova(); else costruisci();
 vai('panorama', true); if (S.modo === 'cantiere') modo('cantiere'); $('attesa').remove();
-window.tempioProva = { S, passo, modo, vai, avanza, disegna, get P() { return P; } };
+window.tempioProva = { get dati() { return dati; }, luogo, altAz, sole, istante, ANNO, al, fascio, S, passo, modo, vai, avanza, disegna, get P() { return P; } };
 if (!window.PROVA) requestAnimationFrame(t => { prima = t; giro(t); });
