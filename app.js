@@ -16,7 +16,7 @@ const LUOGHI = [
 const QUI = LUOGHI.length - 1; // in fondo all'elenco, cosi' gli indici gia' salvati restano validi; nel menu sta in cima
 const ANNO = new Date().getFullYear(), GIORNI = new Date(ANNO, 1, 29).getMonth() === 1 ? 366 : 365;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { modo: 'tempio', giorno: 172, ora: 8.5, luogo: QUI, lat: 45, passo: 0, t: 0, va: false, gioca: null };
+const S = { modo: 'tempio', giorno: 172, ora: 8.5, luogo: QUI, lat: 45, passo: 0, t: 0, va: false, gioca: null, adesso: false };
 try { Object.assign(S, JSON.parse(localStorage.getItem('tempio') || '{}')); } catch { /* memoria non disponibile */ }
 const vecchio = window.claude?.hot?.data; if (vecchio && 'giorno' in vecchio) Object.assign(S, vecchio);
 S.gioca = null; S.va = false; S.t = 0; 
@@ -72,7 +72,7 @@ let st, P, dati, sigla = '';
 const luogo = () => { const l = LUOGHI[S.luogo]; if (l.qui) return pos ? { ...pos, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : LUOGHI[riserva].tz ? LUOGHI[riserva] : LUOGHI[0]; return l.tz ? l : { ...l, lat: S.lat }; };
 
 function costruisci() {
-  const l = luogo(); st = stagioni(ANNO, l.lon); dati = tempio.costruisci(l.lat); P = passi(dati, st.map(s => s.giorno)); sigla = ''; sporco = true;
+  const l = luogo(); st = stagioni(ANNO, l.lon); dati = tempio.costruisci(l.lat); P = passi(dati, st.map(s => s.giorno)); sigla = ''; segui(); sporco = true;
 }
 
 const mescola = (a, b, t) => grezzo(a).lerp(grezzo(b), clamp(t));
@@ -149,10 +149,11 @@ function scriviTempio(c) {
   $('enoch').innerHTML = `Enoch: il sole sorge dalla <b>porta ${n.porta}</b>, con circa ${num(n.parti)} parti di giorno su 18 (${durata(n.parti / 18 * 24)}). Qui il giorno dura ${durata(24 - 2 * alba)}.`;
   $('c-ora').value = S.ora; $('c-giorno').value = S.giorno; $('c-lat').value = S.lat; $('luogo').value = S.luogo;
   $('r-lat').hidden = S.luogo === QUI || !!LUOGHI[S.luogo].tz; $('nota').textContent = avviso; $('nota').hidden = !avviso; $('v-lat').textContent = num(S.lat) + '° N';
+  $('adesso').setAttribute('aria-pressed', S.adesso);
   for (const k of ['ora', 'giorno']) { const b = $('g-' + k), on = S.gioca === k; b.classList.toggle('si', on); b.textContent = on ? 'Ferma' : k === 'ora' ? 'Scorri il giorno' : 'Scorri l\'anno'; }
 }
-$('c-ora').oninput = e => { S.ora = +e.target.value; S.gioca = null; sporco = true; };
-$('c-giorno').oninput = e => { S.giorno = +e.target.value; S.gioca = null; sporco = true; };
+$('c-ora').oninput = e => { S.ora = +e.target.value; S.gioca = null; S.adesso = false; sporco = true; };
+$('c-giorno').oninput = e => { S.giorno = +e.target.value; S.gioca = null; S.adesso = false; sporco = true; };
 $('c-lat').oninput = e => { S.lat = +e.target.value; costruisci(); salva(); };
 $('luogo').onchange = e => { S.luogo = +e.target.value; avviso = ''; cerca++; if (S.luogo === QUI) trova(); else { riserva = S.luogo; costruisci(); salva(); } };
 
@@ -176,16 +177,19 @@ function trova() {
     if (pos) { avviso = `Ultima posizione nota: ${coord(pos)}.`; sporco = true; } else ripiega('Posizione non trovata.');
   }, { timeout: 15000, maximumAge: 6e5 });
 }
-$('g-ora').onclick = e => { e.preventDefault(); S.gioca = S.gioca === 'ora' ? null : 'ora'; sporco = true; };
-$('g-giorno').onclick = e => { e.preventDefault(); S.gioca = S.gioca === 'giorno' ? null : 'giorno'; sporco = true; };
+$('g-ora').onclick = e => { e.preventDefault(); S.adesso = false; S.gioca = S.gioca === 'ora' ? null : 'ora'; sporco = true; };
+$('g-giorno').onclick = e => { e.preventDefault(); S.adesso = false; S.gioca = S.gioca === 'giorno' ? null : 'giorno'; sporco = true; };
 $('eventi').onclick = e => {
   const i = e.target.dataset.i; if (i === undefined) return;
-  S.giorno = st[i].giorno; S.gioca = null; const l = luogo(), d = sole(st[i].ms).decl;
+  S.giorno = st[i].giorno; S.gioca = null; S.adesso = false; const l = luogo(), d = sole(st[i].ms).decl;
   S.ora = oraAlba(l.lat, d, 0) + .15; // qualche minuto dopo l'alba: il disco e' appena sopra l'orizzonte
   const f = [90, dati.azE, 90, dati.azI][i], s = Math.sin(f * RAD), c = -Math.cos(f * RAD);
   VISTE.finestra = { da: [-s * 6.5 - c * .4, 2.7, -c * 6.5 + s * .4], a: [s * R, 1.7, c * R], fermo: 1 }; vai('finestra');
 };
-$('adesso').onclick = () => { const q = oraSolare(Date.now(), luogo().lon); S.giorno = Math.min(q.giorno, GIORNI); S.ora = q.ora; S.gioca = null; sporco = true; };
+// «Adesso» resta acceso, e segue l'orologio, finche' non si cambia data o ora
+function segui() { if (!S.adesso) return; const q = oraSolare(Date.now(), luogo().lon); S.giorno = Math.min(q.giorno, GIORNI); S.ora = q.ora; sporco = true; }
+$('adesso').onclick = () => { S.adesso = true; S.gioca = null; segui(); };
+setInterval(segui, 15000); document.addEventListener('visibilitychange', segui);
 $('info').onclick = () => $('guida').showModal();
 
 function passo(i, va = !calmo) {

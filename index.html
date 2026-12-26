@@ -75,7 +75,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.invito
     <label class="cursore" for="c-ora">Ora<input type="range" id="c-ora" min="0" max="24" step="0.05"><button class="gioca" id="g-ora">Scorri il giorno</button></label>
     <label class="cursore" for="c-giorno">Data<input type="range" id="c-giorno" min="1" max="365" step="1"><button class="gioca" id="g-giorno">Scorri l'anno</button></label>
     <div class="eventi" id="eventi"></div>
-    <div class="riga"><select id="luogo" aria-label="Luogo"></select><button class="gioca" id="adesso">Adesso</button></div>
+    <div class="riga"><select id="luogo" aria-label="Luogo"></select><button class="gioca" id="adesso" aria-pressed="false">Adesso</button></div>
     <p id="nota" role="status" hidden></p>
     <label class="cursore" for="c-lat" id="r-lat" hidden>Lat.<input type="range" id="c-lat" min="0" max="60" step="0.5"><span id="v-lat"></span></label>
     <p id="enoch"></p>
