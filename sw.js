@@ -1,6 +1,6 @@
 // Conserva l'app sul dispositivo, cosi' si apre anche senza rete.
 // VERSIONE e' l'impronta dei file: dopo ogni modifica lancia "npm run versione", altrimenti chi ha l'app resta alla vecchia.
-const VERSIONE = 'tempio-c72c930c1c';
+const VERSIONE = 'tempio-29f29fdf68';
 const FILE = ['./', 'app.js', 'sole.js', 'tempio.js', 'cantiere.js', 'lib/three.module.min.js', 'lib/three.core.min.js', 'lib/OrbitControls.js',
   'font/marcellus-400.woff2', 'font/figtree-400.woff2', 'font/figtree-600.woff2', 'manifest.webmanifest', 'icone/icona-192.png'];
 

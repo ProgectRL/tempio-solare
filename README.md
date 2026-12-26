@@ -7,6 +7,7 @@ Una piazza circolare di pietra con finestre rivolte alle albe e ai tramonti di e
 **Installarla:** su Android, in Chrome, tocca «Installa l'app» oppure menu e poi «Aggiungi a schermata Home»; su iPhone, in Safari, Condividi e poi «Aggiungi alla schermata Home». Dopo la prima apertura funziona anche senza rete.
 
 - **Il tempio:** scegli data, ora e luogo; il sole si sposta e l'ombra segna ora solare e periodo dell'anno.
+- **La mia posizione:** è il luogo predefinito. Il browser chiede il permesso; la posizione, arrotondata a circa 1 km, resta sul dispositivo. Senza permesso si usa la Val Chero o l'ultimo luogo scelto.
 - **Costruiscilo:** 14 passi animati, dal primo palo alle linee sul pavimento, con le misure calcolate per il luogo scelto.
 
 ## Avvio

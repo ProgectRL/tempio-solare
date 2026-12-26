@@ -11,15 +11,22 @@ const LUOGHI = [
   { nome: 'Gerusalemme', lat: 31.78, lon: 35.23, tz: 'Asia/Jerusalem' },
   { nome: 'Stonehenge', lat: 51.18, lon: -1.83, tz: 'Europe/London' },
   { nome: 'Altra latitudine', lat: 45, lon: 15, tz: null },
+  { nome: 'La mia posizione', qui: true },
 ];
+const QUI = LUOGHI.length - 1; // in fondo all'elenco, cosi' gli indici gia' salvati restano validi; nel menu sta in cima
 const ANNO = new Date().getFullYear(), GIORNI = new Date(ANNO, 1, 29).getMonth() === 1 ? 366 : 365;
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { modo: 'tempio', giorno: 172, ora: 8.5, luogo: 0, lat: 45, passo: 0, t: 0, va: false, gioca: null };
+const S = { modo: 'tempio', giorno: 172, ora: 8.5, luogo: QUI, lat: 45, passo: 0, t: 0, va: false, gioca: null };
 try { Object.assign(S, JSON.parse(localStorage.getItem('tempio') || '{}')); } catch { /* memoria non disponibile */ }
 const vecchio = window.claude?.hot?.data; if (vecchio && 'giorno' in vecchio) Object.assign(S, vecchio);
-S.gioca = null; S.va = false; S.t = 0; S.luogo = LUOGHI[S.luogo] ? S.luogo : 0;
+S.gioca = null; S.va = false; S.t = 0; 
+// si apre sempre sulla posizione del telefono; l'ultimo luogo scelto serve solo se la posizione manca
+let riserva = LUOGHI[S.luogo] && S.luogo !== QUI ? S.luogo : 0, pos = null, avviso = '', cerca = 0;
+if (!(vecchio && 'giorno' in vecchio)) S.luogo = QUI;
+try { const p = JSON.parse(localStorage.getItem('tempio-pos')); if (valida(p)) pos = p; } catch { /* idem */ }
+function valida(p) { return !!p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && p.lat >= 0 && p.lat <= 60; }
 window.claude?.hot?.snapshot?.(() => ({ ...S }));
-const salva = () => { try { localStorage.setItem('tempio', JSON.stringify({ luogo: S.luogo, lat: S.lat })); } catch { /* idem */ } };
+const salva = () => { try { localStorage.setItem('tempio', JSON.stringify({ luogo: S.luogo === QUI ? riserva : S.luogo, lat: S.lat })); } catch { /* idem */ } };
 
 // ---------- scena ----------
 const vista = $('vista'), scena = new T.Scene(), cam = new T.PerspectiveCamera(48, 1, .1, 1200);
@@ -62,7 +69,7 @@ aiuti.add(arcoSole, palla, raggio, anello, fascio);
 
 const tempio = creaTempio(scena);
 let st, P, dati, sigla = '';
-const luogo = () => { const l = LUOGHI[S.luogo]; return l.tz ? l : { ...l, lat: S.lat }; };
+const luogo = () => { const l = LUOGHI[S.luogo]; if (l.qui) return pos ? { ...pos, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : LUOGHI[riserva].tz ? LUOGHI[riserva] : LUOGHI[0]; return l.tz ? l : { ...l, lat: S.lat }; };
 
 function costruisci() {
   const l = luogo(); st = stagioni(ANNO, l.lon); dati = tempio.costruisci(l.lat); P = passi(dati, st.map(s => s.giorno)); sigla = ''; sporco = true;
@@ -123,7 +130,7 @@ function vai(k, subito = calmo) {
 // ---------- pannello ----------
 const EVENTI = ['Equinozio di primavera', 'Solstizio d\'estate', 'Equinozio d\'autunno', 'Solstizio d\'inverno'];
 $('eventi').innerHTML = EVENTI.map((n, i) => `<button data-i="${i}">${n}</button>`).join('');
-$('luogo').innerHTML = LUOGHI.map((l, i) => `<option value="${i}">${l.nome}</option>`).join('');
+$('luogo').innerHTML = [QUI, ...LUOGHI.keys()].slice(0, -1).map(i => `<option value="${i}">${LUOGHI[i].nome}</option>`).join('');
 $('c-giorno').max = GIORNI;
 const hm = o => { const m = Math.round(o * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const durata = o => { const m = Math.round(o * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
@@ -141,13 +148,34 @@ function scriviTempio(c) {
   const n = enoch(c.s.lon);
   $('enoch').innerHTML = `Enoch: il sole sorge dalla <b>porta ${n.porta}</b>, con circa ${num(n.parti)} parti di giorno su 18 (${durata(n.parti / 18 * 24)}). Qui il giorno dura ${durata(24 - 2 * alba)}.`;
   $('c-ora').value = S.ora; $('c-giorno').value = S.giorno; $('c-lat').value = S.lat; $('luogo').value = S.luogo;
-  $('r-lat').hidden = !!LUOGHI[S.luogo].tz; $('v-lat').textContent = num(S.lat) + '° N';
+  $('r-lat').hidden = S.luogo === QUI || !!LUOGHI[S.luogo].tz; $('nota').textContent = avviso; $('nota').hidden = !avviso; $('v-lat').textContent = num(S.lat) + '° N';
   for (const k of ['ora', 'giorno']) { const b = $('g-' + k), on = S.gioca === k; b.classList.toggle('si', on); b.textContent = on ? 'Ferma' : k === 'ora' ? 'Scorri il giorno' : 'Scorri l\'anno'; }
 }
 $('c-ora').oninput = e => { S.ora = +e.target.value; S.gioca = null; sporco = true; };
 $('c-giorno').oninput = e => { S.giorno = +e.target.value; S.gioca = null; sporco = true; };
 $('c-lat').oninput = e => { S.lat = +e.target.value; costruisci(); salva(); };
-$('luogo').onchange = e => { S.luogo = +e.target.value; costruisci(); salva(); };
+$('luogo').onchange = e => { S.luogo = +e.target.value; avviso = ''; cerca++; if (S.luogo === QUI) trova(); else { riserva = S.luogo; costruisci(); salva(); } };
+
+/** Chiede la posizione al telefono. Nel frattempo, e se non arriva, vale l'ultima nota o il luogo di riserva. */
+function trova() {
+  const giro = ++cerca, coord = p => `${num(p.lat)}° N, ${num(Math.abs(p.lon))}° ${p.lon < 0 ? 'O' : 'E'}`;
+  const ripiega = perche => { S.luogo = LUOGHI[riserva].tz ? riserva : 0; avviso = `${perche} Uso ${LUOGHI[S.luogo].nome}.`; costruisci(); };
+  avviso = pos ? `Ultima posizione nota: ${coord(pos)}. La sto aggiornando…` : 'Sto cercando la tua posizione…'; costruisci();
+  if (!navigator.geolocation) return ripiega('Questo browser non dà la posizione.');
+  navigator.geolocation.getCurrentPosition(({ coords: c }) => {
+    if (giro !== cerca) return; // nel frattempo e' stato scelto un altro luogo
+    // due decimali, circa un chilometro: per le ombre bastano
+    const p = { lat: Math.round(c.latitude * 100) / 100, lon: Math.round(c.longitude * 100) / 100 };
+    if (!valida(p)) return ripiega('Il tempio funziona fra l\'equatore e 60° nord, e tu sei fuori.');
+    const uguale = pos && pos.lat === p.lat && pos.lon === p.lon; pos = p; avviso = `Sei a ${coord(p)}. La posizione resta sul telefono.`;
+    try { localStorage.setItem('tempio-pos', JSON.stringify(p)); } catch { /* idem */ }
+    if (uguale) sporco = true; else costruisci();
+  }, e => {
+    if (giro !== cerca) return;
+    if (e.code === 1) { pos = null; try { localStorage.removeItem('tempio-pos'); } catch { /* idem */ } return ripiega('Posizione non permessa: puoi attivarla dalle impostazioni del sito nel browser.'); }
+    if (pos) { avviso = `Ultima posizione nota: ${coord(pos)}.`; sporco = true; } else ripiega('Posizione non trovata.');
+  }, { timeout: 15000, maximumAge: 6e5 });
+}
 $('g-ora').onclick = e => { e.preventDefault(); S.gioca = S.gioca === 'ora' ? null : 'ora'; sporco = true; };
 $('g-giorno').onclick = e => { e.preventDefault(); S.gioca = S.gioca === 'giorno' ? null : 'giorno'; sporco = true; };
 $('eventi').onclick = e => {
@@ -228,6 +256,7 @@ cam.aspect = vista.clientWidth / vista.clientHeight || 1;
 
 // le scritte sul pavimento usano lo stesso carattere del titolo: si aspetta al massimo un secondo e mezzo
 await Promise.race([document.fonts.load('600 60px Marcellus'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
-costruisci(); vai('panorama', true); if (S.modo === 'cantiere') modo('cantiere'); $('attesa').remove();
+if (S.luogo === QUI) trova(); else costruisci();
+vai('panorama', true); if (S.modo === 'cantiere') modo('cantiere'); $('attesa').remove();
 window.tempioProva = { S, passo, modo, vai, avanza, disegna, get P() { return P; } };
 if (!window.PROVA) requestAnimationFrame(t => { prima = t; giro(t); });
